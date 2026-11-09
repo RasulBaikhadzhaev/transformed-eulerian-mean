@@ -28,8 +28,8 @@ def TEMCalcs(tomlConfig: dict, datasetLogPress: xr.Dataset, time: Any) -> xr.Dat
     ----------
     tomlConfig : dict
         Configuration dict from the TOML file. Uses wind/temperature variable
-        names, ``saveEddyTerms``, ``FourierTransform``, ``Waves``, and
-        ``verticalWindType`` keys.
+        names, ``saveEddyTerms``, ``saveMomentumBalanceTerms``,
+        ``FourierTransform``, ``Waves``, and ``verticalWindType`` keys.
     datasetLogPress : xr.Dataset
         Input dataset on a log-pressure altitude grid with dimensions
         (``'alt'``, ``'lat'``, ``'lon'``).
@@ -117,9 +117,6 @@ def TEMCalcs(tomlConfig: dict, datasetLogPress: xr.Dataset, time: Any) -> xr.Dat
     divEPFLat = 1 / (rEarth * cosFi) * nanGradient(EPFLat * cosFi, latsR, axis=1)
     divEPFVert = nanGradient(EPFVert, altitudes, axis=0)
 
-    # divEPFLat = divEPFLat2/densB*rEarth*cosFi[np.newaxis,:]   # rescale data for better ploting results
-    # divEPFVert = divEPFVert2/densB*rEarth*cosFi[np.newaxis,:]
-
     divEPF = divEPFLat + divEPFVert
 
 
@@ -178,7 +175,6 @@ def TEMCalcs(tomlConfig: dict, datasetLogPress: xr.Dataset, time: Any) -> xr.Dat
 
     if tomlConfig.get('saveMomentumBalanceTerms', False):
         # compute terms in momentum equation
-        # inserted by Amelie 
         momentum_eq_vterm_adv = -vBarStar * (1 / (rEarth * cosFi)) * nanGradient(uBar * cosFi, latsR, axis=1)
         momentum_eq_vterm_f = vBarStar * coriolisParameter
         momentum_eq_vterm = momentum_eq_vterm_adv + momentum_eq_vterm_f
@@ -187,14 +183,12 @@ def TEMCalcs(tomlConfig: dict, datasetLogPress: xr.Dataset, time: Any) -> xr.Dat
         momentum_eq_divEPFVert = 1 / (densBasic2D * rEarth * cosFi) * divEPFVert
         momentum_eq_divEPF = momentum_eq_divEPFLat + momentum_eq_divEPFVert
         dataToSave_momentum_equation = {
-                #'momentum_eq_vterm_adv': (momentum_eq_vterm_adv.magnitude, 'Advective component of v-term in momentum equation', str(momentum_eq_vterm_adv.units)),
-                #'momentum_eq_vterm_F': (momentum_eq_vterm_f.magnitude, 'Coriolis term of v-term in momentum equation', str(momentum_eq_vterm_f.units)),
-                'momentum_eq_vterm': (momentum_eq_vterm.magnitude, 'v-term in momentum equation', str(momentum_eq_vterm.units)),
-                'momentum_eq_wterm': (momentum_eq_wterm.magnitude, 'w-term in momentum equation', str(momentum_eq_wterm.units)),
-                'momentum_eq_divEPFLat': (momentum_eq_divEPFLat.magnitude, 'Horizontal component of divEPF-term in momentum equation', str(momentum_eq_divEPFLat.units)),
-                'momentum_eq_divEPFVert': (momentum_eq_divEPFVert.magnitude, 'Vertical component of divEPF-term in momentum equation', str(momentum_eq_divEPFVert.units)),
-                'momentum_eq_divEPF': (momentum_eq_divEPF.magnitude, 'divEPF-term in momentum equation', str(momentum_eq_divEPF.units)),
-            }
+            'momentum_eq_vterm': (momentum_eq_vterm.magnitude, 'v-term in momentum equation', str(momentum_eq_vterm.units)),
+            'momentum_eq_wterm': (momentum_eq_wterm.magnitude, 'w-term in momentum equation', str(momentum_eq_wterm.units)),
+            'momentum_eq_divEPFLat': (momentum_eq_divEPFLat.magnitude, 'Horizontal component of divEPF-term in momentum equation', str(momentum_eq_divEPFLat.units)),
+            'momentum_eq_divEPFVert': (momentum_eq_divEPFVert.magnitude, 'Vertical component of divEPF-term in momentum equation', str(momentum_eq_divEPFVert.units)),
+            'momentum_eq_divEPF': (momentum_eq_divEPF.magnitude, 'divEPF-term in momentum equation', str(momentum_eq_divEPF.units)),
+        }
         dataToSave.update(dataToSave_momentum_equation)
 
     

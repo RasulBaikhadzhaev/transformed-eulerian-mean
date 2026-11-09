@@ -203,7 +203,7 @@ def progress_reporter(counter: Any, totalN: int, timeStart: float, pool: Any) ->
         cur_rss = sum(_rss_mb(p) for p in pids)
         if cur_rss > peak_rss:
             peak_rss = cur_rss
-        ram_str = f" | RAM usage: {cur_rss:.0f} MB (peak {peak_rss:.0f} MB)"
+        ram_str = f" | RAM usage: {cur_rss:.0f} MB (peak {peak_rss:.0f} MB)" if cur_rss > 0 else ""
 
         sys.stdout.write(
             f"\rProcessing{dots[dot_idx % 4]}| File {currentN}/{totalN} ({pct}) | "
@@ -213,8 +213,9 @@ def progress_reporter(counter: Any, totalN: int, timeStart: float, pool: Any) ->
         dot_idx += 1
 
         if currentN >= totalN:
+            max_ram_str = f" | Max RAM usage: {peak_rss:.0f} MB" if peak_rss > 0 else ""
             sys.stdout.write(
-                f"\rDone!      | Processed {currentN} files in {elapsed_str} | Max RAM usage: {peak_rss:.0f} MB\033[K\n"
+                f"\rDone!      | Processed {currentN} files in {elapsed_str}{max_ram_str}\033[K\n"
             )
             sys.stdout.flush()
             break

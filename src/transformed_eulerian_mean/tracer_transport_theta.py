@@ -29,7 +29,7 @@ def tracerTransport(interpolatedDataset: xr.Dataset, tomlConfig: dict) -> tuple[
     tomlConfig : dict
         Configuration dict. Uses ``tracerNames``, ``sinksSources``,
         ``meridionalWindName``, ``verticalWindName``, ``pressureName``,
-        ``FourierTransform``, ``Waves``, and ``saveEddyTerms`` keys.
+        ``FourierTransform``, ``Waves``, and ``massSF`` keys.
 
     Returns
     -------

@@ -10,6 +10,10 @@ authors:
   - family-names: Baikhadzhaev
     given-names: Rasul Akhun
     orcid: https://orcid.org/0009-0004-7905-2096
+  - family-names: Ploeger
+    given-names: Felix
+  - family-names: Mayer
+    given-names: Amelie
 preferred-citation:
   type: unpublished  # change to "article" once accepted
   title: "Transformed Eulerian Mean (v1.0.1): A Python package for computation of middle-atmosphere circulation and tracer transport tendencies with wavenumber decomposition"
@@ -17,7 +21,10 @@ preferred-citation:
     - family-names: Baikhadzhaev
       given-names: Rasul Akhun
       orcid: https://orcid.org/0009-0004-7905-2096
-    # TODO: add remaining co-authors once author list is finalised
+    - family-names: Ploeger
+      given-names: Felix
+    - family-names: Mayer
+      given-names: Amelie
   journal: "Geoscientific Model Development"  # tentative, update if journal changes
   year: 2026
   doi: 10.5194/gmd-XXXXX  # update once accepted
