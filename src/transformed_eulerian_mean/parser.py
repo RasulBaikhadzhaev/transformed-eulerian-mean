@@ -225,7 +225,7 @@ def residual_circ_parser() -> argparse.ArgumentParser:
     Returns
     -------
     argparse.ArgumentParser
-        Parser for ``tem-residual-circ``, covering common arguments plus
+        Parser for ``residual``, covering common arguments plus
         options specific to the residual-circulation calculation (input path
         type, eddy-term saving, temporal averaging).
     """
@@ -261,6 +261,11 @@ def residual_circ_parser() -> argparse.ArgumentParser:
                              "Some terms are 3-D and require significant storage. "
                              "Accepts true or false.")
 
+    parser.add_argument("--saveMomentumBalanceTerms",
+                        default=_CFG,
+                        help="save terms of the momentum balance equation to the output file. "
+                             "Accepts true or false.")
+
     parser.add_argument("--saveInterpolatedZonalMean",
                         default=_CFG,
                         help="interpolate to targetLevels and save the zonal mean of these input variables.")
@@ -284,7 +289,7 @@ def tTransport_theta_parser() -> argparse.ArgumentParser:
     Returns
     -------
     argparse.ArgumentParser
-        Parser for ``tem-tracer-transport-theta``, covering common arguments
+        Parser for ``transport-theta``, covering common arguments
         and tracer-specific arguments.
     """
     parser = argparse.ArgumentParser(
@@ -307,65 +312,11 @@ def tTransport_press_parser() -> argparse.ArgumentParser:
     Returns
     -------
     argparse.ArgumentParser
-        Parser for ``tem-tracer-transport-press``, covering common arguments
+        Parser for ``transport-press``, covering common arguments
         and tracer-specific arguments.
     """
     parser = argparse.ArgumentParser(
         description="Compute tracer transport diagnostics in log-pressure altitude coordinates.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-
-    parser.add_argument("configFile",
-                        help="path to the TOML configuration file.")
-
-    _add_common_args(parser)
-    _add_tracer_args(parser)
-
-    return parser
-
-
-def wave_decomp_press_parser() -> argparse.ArgumentParser:
-    """
-    Build the argument parser for the log-pressure stationary/transient wave decomposition tool.
-
-    Returns
-    -------
-    argparse.ArgumentParser
-        Parser for ``wave-decomp-press``, covering common arguments,
-        tracer-specific arguments, and the EP-flux decomposition flag.
-    """
-    parser = argparse.ArgumentParser(
-        description="Decompose eddy fluxes into stationary and transient contributions "
-                    "in log-pressure altitude coordinates, covering EP-flux and tracer transport.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-
-    parser.add_argument("configFile",
-                        help="path to the TOML configuration file.")
-
-    _add_common_args(parser)
-    _add_tracer_args(parser)
-
-    parser.add_argument("--computeEPF",
-                        default=_CFG,
-                        help="compute stationary/transient decomposition of the EP flux "
-                             "and eddy heat flux. Requires zonalWindName to be set. "
-                             "Accepts true or false.")
-
-    return parser
-
-
-def wave_decomp_theta_parser() -> argparse.ArgumentParser:
-    """
-    Build the argument parser for the isentropic stationary/transient wave decomposition tool.
-
-    Returns
-    -------
-    argparse.ArgumentParser
-        Parser for ``wave-decomp-theta``, covering common arguments and
-        tracer-specific arguments for isentropic coordinates.
-    """
-    parser = argparse.ArgumentParser(
-        description="Decompose tracer eddy fluxes into stationary and transient contributions "
-                    "in isentropic (theta) coordinates.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 
     parser.add_argument("configFile",

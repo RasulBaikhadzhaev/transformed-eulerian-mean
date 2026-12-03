@@ -28,8 +28,8 @@ def TEMCalcs(tomlConfig: dict, datasetLogPress: xr.Dataset, time: Any) -> xr.Dat
     ----------
     tomlConfig : dict
         Configuration dict from the TOML file. Uses wind/temperature variable
-        names, ``saveEddyTerms``, ``FourierTransform``, ``Waves``, and
-        ``verticalWindType`` keys.
+        names, ``saveEddyTerms``, ``saveMomentumBalanceTerms``,
+        ``FourierTransform``, ``Waves``, and ``verticalWindType`` keys.
     datasetLogPress : xr.Dataset
         Input dataset on a log-pressure altitude grid with dimensions
         (``'alt'``, ``'lat'``, ``'lon'``).
@@ -117,9 +117,6 @@ def TEMCalcs(tomlConfig: dict, datasetLogPress: xr.Dataset, time: Any) -> xr.Dat
     divEPFLat = 1 / (rEarth * cosFi) * nanGradient(EPFLat * cosFi, latsR, axis=1)
     divEPFVert = nanGradient(EPFVert, altitudes, axis=0)
 
-    # divEPFLat = divEPFLat2/densB*rEarth*cosFi[np.newaxis,:]   # rescale data for better ploting results
-    # divEPFVert = divEPFVert2/densB*rEarth*cosFi[np.newaxis,:]
-
     divEPF = divEPFLat + divEPFVert
 
 
@@ -175,7 +172,26 @@ def TEMCalcs(tomlConfig: dict, datasetLogPress: xr.Dataset, time: Any) -> xr.Dat
         dsOut.coords['lon'] = np.array(datasetLogPress.lon)
         dsOut.lon.attrs['long_name'] = 'longitude'
         dsOut.lon.attrs['units'] = str(datasetLogPress.lon.units)
-        
+
+    if tomlConfig.get('saveMomentumBalanceTerms', False):
+        # compute terms in momentum equation
+        momentum_eq_vterm_adv = -vBarStar * (1 / (rEarth * cosFi)) * nanGradient(uBar * cosFi, latsR, axis=1)
+        momentum_eq_vterm_f = vBarStar * coriolisParameter
+        momentum_eq_vterm = momentum_eq_vterm_adv + momentum_eq_vterm_f
+        momentum_eq_wterm = -wBarStar * nanGradient(uBar, altitudes, axis=0)
+        momentum_eq_divEPFLat = 1 / (densBasic2D * rEarth * cosFi) * divEPFLat
+        momentum_eq_divEPFVert = 1 / (densBasic2D * rEarth * cosFi) * divEPFVert
+        momentum_eq_divEPF = momentum_eq_divEPFLat + momentum_eq_divEPFVert
+        dataToSave_momentum_equation = {
+            'momentum_eq_vterm': (momentum_eq_vterm.magnitude, 'v-term in momentum equation', str(momentum_eq_vterm.units)),
+            'momentum_eq_wterm': (momentum_eq_wterm.magnitude, 'w-term in momentum equation', str(momentum_eq_wterm.units)),
+            'momentum_eq_divEPFLat': (momentum_eq_divEPFLat.magnitude, 'Horizontal component of divEPF-term in momentum equation', str(momentum_eq_divEPFLat.units)),
+            'momentum_eq_divEPFVert': (momentum_eq_divEPFVert.magnitude, 'Vertical component of divEPF-term in momentum equation', str(momentum_eq_divEPFVert.units)),
+            'momentum_eq_divEPF': (momentum_eq_divEPF.magnitude, 'divEPF-term in momentum equation', str(momentum_eq_divEPF.units)),
+        }
+        dataToSave.update(dataToSave_momentum_equation)
+
+    
     # add main results to output dataset
     for variable in dataToSave.keys():
         dsOut[variable] = (('alt', 'lat'), np.single(dataToSave[variable][0]))
@@ -317,9 +333,13 @@ def _run_tem_and_attach_vars(tomlConfig: dict, datasetLogPress: xr.Dataset, time
     """
     dsOut = TEMCalcs(tomlConfig, datasetLogPress, timestamp)
     if saveInterpolatedZonalMeanVars:
-        dsOut[saveInterpolatedZonalMeanVars] = datasetLogPress[saveInterpolatedZonalMeanVars]
+        vars_interp = [saveInterpolatedZonalMeanVars] if isinstance(saveInterpolatedZonalMeanVars, str) else saveInterpolatedZonalMeanVars
+        for var in vars_interp:
+            dsOut[var] = datasetLogPress[var]
     if saveZonalMeanVars:
-        dsOut[saveZonalMeanVars] = datasetLogPress[saveZonalMeanVars]
+        vars_zm = [saveZonalMeanVars] if isinstance(saveZonalMeanVars, str) else saveZonalMeanVars
+        for var in vars_zm:
+            dsOut[var] = datasetLogPress[var]
     return dsOut
 
 
@@ -466,16 +486,18 @@ def mainCalcs(pathsAndTimeChunk: pd.DataFrame, reqVars: list[str], tomlConfig: d
     def _process_group(group_ds, timestamps):
         """Average TEMCalcs over a sequence of timestamps; return finalized dsOut and fnout."""
         if len(timestamps) == 1:
-            ts = timestamps[0].values if hasattr(timestamps[0], 'values') else timestamps[0]
-            dlp = _interp(group_ds.squeeze() if hasattr(group_ds, 'squeeze') else group_ds)
+            raw_ts = timestamps[0].values if hasattr(timestamps[0], 'values') else timestamps[0]
+            ts = pd.Timestamp(raw_ts)
+            squeezed = group_ds.squeeze(dim=timeDim) if hasattr(group_ds, 'squeeze') and timeDim in group_ds.dims else group_ds
+            dlp = _interp(squeezed)
             dsOut = _run_tem_and_attach_vars(tomlConfig, dlp, ts, saveInterpolatedZonalMeanVars, saveZonalMeanVars)
             return dsOut, _build_output_filename(tomlConfig, pd.Timestamp(dsOut.time.values[0]))
 
         first = True
         for ts in timestamps:
-            ts = ts if not hasattr(ts, 'values') else ts.values
-            dlp = _interp(group_ds, ts)
-            dsInstance = _run_tem_and_attach_vars(tomlConfig, dlp, ts, saveInterpolatedZonalMeanVars, saveZonalMeanVars)
+            ts_sel = ts if not hasattr(ts, 'values') else ts.values
+            dlp = _interp(group_ds, ts_sel)
+            dsInstance = _run_tem_and_attach_vars(tomlConfig, dlp, pd.Timestamp(ts_sel), saveInterpolatedZonalMeanVars, saveZonalMeanVars)
             if first:
                 time1st = dsInstance.coords['time']
                 dsU = dsInstance.U.expand_dims(time=dsInstance.coords['time'])
@@ -498,10 +520,14 @@ def mainCalcs(pathsAndTimeChunk: pd.DataFrame, reqVars: list[str], tomlConfig: d
             mean = str(tomlConfig['outputTemporalMean']).lower()
             if mean in ['monthly', 'month'] and np.max(dataset[timeDim]) - np.min(dataset[timeDim]) >= np.timedelta64(27, 'D'):
                 for _, group in dataset.resample({timeDim: "MS"}):
+                    if len(group[timeDim]) == 0:
+                        continue
                     dsOut, fnout = _process_group(group, list(group[timeDim]))
                     dsOut.to_netcdf(fnout)
             elif mean in ['daily', 'day'] and np.max(dataset[timeDim]) - np.min(dataset[timeDim]) >= np.timedelta64(1, 'D'):
                 for _, group in dataset.resample({timeDim: "D"}):
+                    if len(group[timeDim]) == 0:
+                        continue
                     dsOut, fnout = _process_group(group, list(group[timeDim]))
                     dsOut.to_netcdf(fnout)
             else:
@@ -527,6 +553,7 @@ def mainCalcs(pathsAndTimeChunk: pd.DataFrame, reqVars: list[str], tomlConfig: d
 
     else:  # multiple files — calculate temporal mean across all of them
         first = True
+        count = 0
         for path, time in zip(pathsAndTimeChunk.Path, pathsAndTimeChunk.index):
             dataset = readAndTransposeData(
                 path, reqVars, tomlConfig['vertDim'], tomlConfig['latDim'], tomlConfig['lonDim'],
@@ -537,7 +564,7 @@ def mainCalcs(pathsAndTimeChunk: pd.DataFrame, reqVars: list[str], tomlConfig: d
             if timeDim and timeDim in dataset.dims:
                 for time2 in dataset[timeDim]:
                     dlp = _interp(dataset, time2)
-                    dsInstance = _run_tem_and_attach_vars(tomlConfig, dlp, time, saveInterpolatedZonalMeanVars, saveZonalMeanVars)
+                    dsInstance = _run_tem_and_attach_vars(tomlConfig, dlp, pd.Timestamp(time2.values), saveInterpolatedZonalMeanVars, saveZonalMeanVars)
                     if first:
                         time1st = dsInstance.coords['time']
                         dsU = dsInstance.U.expand_dims(time=dsInstance.coords['time'])
@@ -545,6 +572,7 @@ def mainCalcs(pathsAndTimeChunk: pd.DataFrame, reqVars: list[str], tomlConfig: d
                         first = False
                     else:
                         dsAccum, dsU = _accumulate(dsAccum, dsU, dsInstance)
+                    count += 1
             else:
                 dlp = interpolateToLogPressure(
                     dataset, reqVars, tomlConfig['verticalDimensionType'], tomlConfig['targetLevels'],
@@ -559,12 +587,13 @@ def mainCalcs(pathsAndTimeChunk: pd.DataFrame, reqVars: list[str], tomlConfig: d
                     first = False
                 else:
                     dsAccum, dsU = _accumulate(dsAccum, dsU, dsInstance)
+                count += 1
 
             # += operation is not atomic, so we need to get a lock:
             with counter.get_lock():
                 counter.value += 1
 
-        dsOut = _finalize_mean(dsAccum, dsU, len(pathsAndTimeChunk), time1st, dsInstance)
+        dsOut = _finalize_mean(dsAccum, dsU, count, time1st, dsInstance)
         fnout = _build_output_filename(tomlConfig, pd.Timestamp(dsOut.time.values[0]))
         dsOut.to_netcdf(fnout)
         

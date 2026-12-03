@@ -29,7 +29,7 @@ See the [Pixi installation guide](https://pixi.sh/latest/#installation).
 
 ```bash
 git clone https://github.com/RasulBaikhadzhaev/transformed-eulerian-mean.git
-cd TEM_pkg
+cd transformed-eulerian-mean
 pixi install
 ```
 
@@ -85,7 +85,7 @@ Its divergence $\nabla \cdot F$ is the wave forcing on the zonal mean flow and i
 
 The `residual` and `transport-press` calculators compute the TEM residual mass stream function by integrating $\bar{v}^\ast$ downward from the model top:
 
-$$\psi^\ast(\phi, z) = -\cos\phi \int_z^\infty \rho_0 \bar{v}^\ast(\phi, z') \mathrm{d}z'$$
+$$\psi^\ast(\phi, z) = \cos\phi \int_z^\infty \rho_0 \bar{v}^\ast(\phi, z') \mathrm{d}z'$$
 
 ### Tracer transport in log-pressure coordinates
 
@@ -290,6 +290,21 @@ When `FourierTransform = true`, the per-wavenumber covariances v′θ′_k, v′
 
 ---
 
+### Momentum balance terms (`saveMomentumBalanceTerms`, residual only)
+
+Set `saveMomentumBalanceTerms = true` to additionally save the individual right-hand-side terms of the zonal-mean momentum balance equation on the (alt, lat) grid:
+- `momentum_eq_vterm` — meridional advection and Coriolis forcing $-\bar{v}^\ast \left[(a\cos\phi)^{-1}\partial_\phi(\bar{u}\cos\phi) - f\right]$
+- `momentum_eq_wterm` — vertical advection forcing $-\bar{w}^\ast \partial_z \bar{u}$
+- `momentum_eq_divEPFLat`, `momentum_eq_divEPFVert`, `momentum_eq_divEPF` — horizontal, vertical, and total resolved wave drag $(\rho_0 a\cos\phi)^{-1}\nabla \cdot F$
+
+---
+
+### Missing/fill values (`fillValues`)
+
+`fillValues` specifies a list of numerical values in the input NetCDF files that should be treated as missing data and replaced with `NaN` upon reading (e.g. `fillValues = [-1e+30, -999]`). Set to `[]` to disable.
+
+---
+
 ### Hours filter (`hoursToKeep`, residual only)
 
 `hoursToKeep` restricts input files to specific UTC hours before any other filtering. For example, `hoursToKeep = [0, 6, 12, 18]` keeps only 6-hourly snapshots even if more frequent files are present. Set to `[]` to keep all hours.
@@ -413,7 +428,7 @@ pixi run transport-theta --help
 | `MASS_SF_RES_STD` | Mass stream function of the residual flow |
 | `U`, `V`, `W`, `THETA` | Zonal-mean winds and potential temperature |
 
-Optional eddy terms (`vPrimeUPrimeBar`, `vPrimeThetaPrimeBar`, etc.) and Fourier decompositions by wavenumber are saved when enabled in the config.
+Optional eddy terms (`vPrimeUPrimeBar`, `vPrimeThetaPrimeBar`, etc.), momentum balance terms (`momentum_eq_vterm`, `momentum_eq_wterm`, `momentum_eq_divEPFLat`, `momentum_eq_divEPFVert`, `momentum_eq_divEPF`), and Fourier decompositions by wavenumber are saved when enabled in the config.
 
 ### Tracer transport in pressure coordinates (`transport-press`)
 
@@ -491,13 +506,21 @@ Stationary and transient wave contributions can already be separated using the e
 
 No additional input data or code changes are required. A dedicated workflow and documentation illustrating this approach are planned.
 
+### Multiple-timestep support for tracer transport
+
+Currently, only the residual circulation calculator supports input files that contain multiple timesteps. The tracer transport calculators (pressure-level and theta-level) process one timestep at a time.
+
+The plan is to extend multiple-timestep support to tracer transport as well. This requires care around the combination of tracer and meteorological files: when tracers and met fields are stored in separate files, the matching logic must correctly align timesteps across both file sets before processing.
+
+Until this is implemented, users are required to split multi-timestep files into single-timestep files as a preprocessing step before passing them to the tracer transport calculators.
+
 ---
 
 ## How to cite
 
 If you use `transformed-eulerian-mean` in published work, please cite the archived code release:
 
-> Baikhadzhaev, R. (2026). *Transformed Eulerian Mean: A Python package for TEM diagnostics of atmospheric circulation* (v1.0.0). Zenodo. https://doi.org/10.5281/zenodo.22307291
+> Baikhadzhaev, R., Ploeger, F., & Mayer, A. (2026). *Transformed Eulerian Mean: A Python package for TEM diagnostics of atmospheric circulation* (v1.0.1). Zenodo. https://doi.org/10.5281/zenodo.22307291
 
 A `CITATION.cff` file is included in the repository for reference managers that support it.
 

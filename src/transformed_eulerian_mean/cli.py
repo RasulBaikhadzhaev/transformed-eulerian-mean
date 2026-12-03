@@ -36,7 +36,7 @@ warnings.filterwarnings('ignore', message='invalid value encountered')
 
 def run_residual() -> None:
     """
-    Entry point for the ``tem-residual-circ`` CLI command.
+    Entry point for the ``residual`` CLI command.
 
     Parses CLI arguments, merges them with the TOML config, collects and
     filters input file paths, then dispatches per-chunk TEM calculations
@@ -310,7 +310,7 @@ def run_tracer_transport(mainCalcs: Callable, init_worker: Callable, tomlConfig:
 
 def run_tracer_transport_theta() -> None:
     """
-    Entry point for the ``tem-tracer-transport-theta`` CLI command.
+    Entry point for the ``transport-theta`` CLI command.
 
     Parses arguments, assembles the required-variable list for
     theta-coordinate inputs, and delegates to :func:`run_tracer_transport`.
@@ -341,7 +341,7 @@ def run_tracer_transport_theta() -> None:
 
 def run_tracer_transport_press() -> None:
     """
-    Entry point for the ``tem-tracer-transport-press`` CLI command.
+    Entry point for the ``transport-press`` CLI command.
 
     Parses arguments, assembles the required-variable list for
     log-pressure-coordinate inputs, and delegates to :func:`run_tracer_transport`.

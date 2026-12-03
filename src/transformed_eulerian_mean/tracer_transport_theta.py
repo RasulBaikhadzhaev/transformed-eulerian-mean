@@ -29,7 +29,7 @@ def tracerTransport(interpolatedDataset: xr.Dataset, tomlConfig: dict) -> tuple[
     tomlConfig : dict
         Configuration dict. Uses ``tracerNames``, ``sinksSources``,
         ``meridionalWindName``, ``verticalWindName``, ``pressureName``,
-        ``FourierTransform``, ``Waves``, and ``saveEddyTerms`` keys.
+        ``FourierTransform``, ``Waves``, and ``massSF`` keys.
 
     Returns
     -------
@@ -104,9 +104,11 @@ def tracerTransport(interpolatedDataset: xr.Dataset, tomlConfig: dict) -> tuple[
         div_M_theta = nanGradient(M_theta, thetaLevels, axis=0)
                 
         sinkSource = 0 * chi.units / units('s')
-        if tomlConfig['sinksSources'][index].isdigit():
-            sinkSource = int(tomlConfig['sinksSources'][index]) * chi.units / units('s')
-        elif 'half life' in tomlConfig['sinksSources'][index]:
+        try:
+            sinkSource = float(tomlConfig['sinksSources'][index]) * chi.units / units('s')
+        except ValueError:
+            pass
+        if 'half life' in tomlConfig['sinksSources'][index]:
             halfLife = float(tomlConfig['sinksSources'][index].split(', ')[1])
             halfLifeUnits = units(tomlConfig['sinksSources'][index].split(', ')[2])
             sinkSource = -chiBar * np.log(2) / (halfLife * halfLifeUnits).to_base_units()
@@ -252,7 +254,13 @@ def mainCalcs(tomlConfig: dict, task_path: Any = '', reqVarsWithTracers: Any = '
         else:
             timeStamp, tracerFilePath, metFilePaths, metFilesWeights = task_entry
 
-            tracerDataset = readAndTransposeData(tracerFilePath, tomlConfig['tracerNames'],
+            tracerReqVars = list(tomlConfig['tracerNames'])
+            if tomlConfig['tracerVerticalDimensionType'] == 'other':
+                tracer_theta_var = tomlConfig.get('tracerThetaName') or tomlConfig['thetaName']
+                if tracer_theta_var not in tracerReqVars:
+                    tracerReqVars.append(tracer_theta_var)
+
+            tracerDataset = readAndTransposeData(tracerFilePath, tracerReqVars,
                                                 tomlConfig['tracerVertDim'], tomlConfig['tracerLatDim'], tomlConfig['tracerLonDim'],
                                                 timeDimName=tomlConfig.get('tracerTimeDim', ''),
                                                 fillValues=tomlConfig.get('fillValues', []))

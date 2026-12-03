@@ -383,6 +383,7 @@ def _mainCalcs_config(output_dir):
         'targetLevels': [5.0, 10.0, 17.35, 25.0, 35.0],
         'FourierTransform': False,
         'saveEddyTerms': False,
+        'saveMomentumBalanceTerms': False,
         'inputDataDescription': 'unit test',
         'Waves': ['1'],
     }
@@ -558,11 +559,7 @@ def test_fourier_save_eddy_terms_open_end_range(synthetic_logpress_dataset, mini
 # ---------------------------------------------------------------------------
 
 def test_run_tem_attach_vars_non_empty(synthetic_logpress_dataset, minimal_tem_config):
-    """Non-empty saveInterpolatedZonalMeanVars / saveZonalMeanVars cover lines 323, 325.
-
-    Production code indexes with a single string key, so each list must contain exactly
-    one variable name passed as a string (not a list).
-    """
+    """Non-empty saveInterpolatedZonalMeanVars / saveZonalMeanVars lists attach variables to dsOut."""
     from transformed_eulerian_mean.residual_circulation import _run_tem_and_attach_vars
 
     ds = synthetic_logpress_dataset.copy(deep=True)
@@ -573,8 +570,8 @@ def test_run_tem_attach_vars_non_empty(synthetic_logpress_dataset, minimal_tem_c
 
     dsOut = _run_tem_and_attach_vars(
         minimal_tem_config, ds, TIMESTAMP,
-        saveInterpolatedZonalMeanVars='BA_zm',
-        saveZonalMeanVars='O3_zm',
+        saveInterpolatedZonalMeanVars=['BA_zm'],
+        saveZonalMeanVars=['O3_zm'],
     )
     assert 'BA_zm' in dsOut
     assert 'O3_zm' in dsOut
@@ -768,6 +765,10 @@ def test_mainCalcs_multiple_files_temporal_mean(tmp_path):
         f"Expected 1 averaged output file, got {len(produced)}: "
         f"{[p.name for p in produced]}"
     )
+    with xr.open_dataset(produced[0]) as ds:
+        assert 'dU_dt' in ds
+        assert not np.all(np.isnan(ds['dU_dt'].values)), "dU_dt should not be all-NaN when multi-timestamp files are averaged"
+
     ds = xr.open_dataset(produced[0])
     assert 'dU_dt' in ds, "dU_dt missing from multi-file temporal mean output"
     assert not np.all(np.isnan(ds['dU_dt'].values)), "dU_dt is all-NaN in multi-file temporal mean output"
@@ -806,3 +807,7 @@ def test_mainCalcs_multiple_files_with_timedim(tmp_path):
         f"Expected 1 averaged output file, got {len(produced)}: "
         f"{[p.name for p in produced]}"
     )
+    with xr.open_dataset(produced[0]) as ds:
+        assert 'dU_dt' in ds
+        assert not np.all(np.isnan(ds['dU_dt'].values)), "dU_dt should not be all-NaN when multi-timestamp files are averaged"
+

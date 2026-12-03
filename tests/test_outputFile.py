@@ -9,7 +9,9 @@ under tests/data/baseline_output/.
 """
 
 import re
+import shutil
 import subprocess
+import sys
 import numpy as np
 import pytest
 import xarray as xr
@@ -112,8 +114,11 @@ def _run_cli(command, config_src, tmp_dir):
     text = text.replace("outDirSkip = true", "outDirSkip = false")
     cfg_path.write_text(text)
 
+    cmd = ["pixi", "run", command, str(cfg_path)] if shutil.which("pixi") else [
+        str(Path(sys.executable).parent / command), str(cfg_path)
+    ]
     result = subprocess.run(
-        ["pixi", "run", command, str(cfg_path)],
+        cmd,
         cwd=_REPO_ROOT,
         capture_output=True,
         text=True,
